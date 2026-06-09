@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
-import ActualQualifiersEditor from './components/ActualQualifiersEditor'
-import ActualResultsEditor from './components/ActualResultsEditor'
-import ActualTopScorersEditor from './components/ActualTopScorersEditor'
-import AdminLogin from './components/AdminLogin'
-import Leaderboard from './components/Leaderboard'
-import OfficialResultsFetcher from './components/OfficialResultsFetcher'
-import SheetEntriesPage from './components/SheetEntriesPage'
-import UploadSheet from './components/UploadSheet'
+import { Route, BrowserRouter as Router, Routes } from 'react-router-dom'
 import sampleMatches from './data/matches.json'
+import AdminPage from './pages/AdminPage'
+import PublicPage from './pages/PublicPage'
 import { calculateTotalPoints } from './utils/scoring'
 
-function App() {
+const ADMIN_CREDENTIALS = { username: 'admin', password: 'worldcup2026' }
+
+function AppShell() {
   const [predictions, setPredictions] = useState([])
   const [predictionsLoading, setPredictionsLoading] = useState(true)
   const [qualifiers, setQualifiers] = useState([])
@@ -19,13 +16,11 @@ function App() {
   const [sheetEntries, setSheetEntries] = useState([])
   const [sheetEntriesLoading, setSheetEntriesLoading] = useState(true)
   const [adminUser, setAdminUser] = useState(() => window.localStorage.getItem('adminUser') || '')
-  const [view, setView] = useState('dashboard')
+  const [adminView, setAdminView] = useState('dashboard')
 
   // Actual results (from DB)
   const [actualQualifiersByRound, setActualQualifiersByRound] = useState({})
   const [actualTopScorers, setActualTopScorers] = useState([])
-
-  const ADMIN_CREDENTIALS = { username: 'admin', password: 'worldcup2026' }
 
   useEffect(() => {
     async function loadPredictions() {
@@ -200,215 +195,122 @@ function App() {
       hour12: true,
     })
 
+  const handleUpload = (savedEntry) => {
+    setSheetEntries((prev) => [...prev, savedEntry.entry])
+    if (Array.isArray(savedEntry.predictions) && savedEntry.predictions.length > 0) {
+      setPredictions((prev) => [...prev, ...savedEntry.predictions])
+    }
+    if (Array.isArray(savedEntry.qualifiers) && savedEntry.qualifiers.length > 0) {
+      setQualifiers((prev) => [...prev, ...savedEntry.qualifiers])
+    }
+    if (savedEntry.topScorers) {
+      setTopScorerRows((prev) => {
+        const without = prev.filter((r) => r.entryId !== savedEntry.topScorers.entryId)
+        return [...without, savedEntry.topScorers]
+      })
+    }
+  }
+
+  const handleResultsSaved = (results) => {
+    const byId = results.reduce((acc, r) => { acc[r.matchId] = r; return acc }, {})
+    setMatches((prev) =>
+      prev.map((m) =>
+        byId[m.id]
+          ? { ...m, actualHomeScore: byId[m.id].homeScore, actualAwayScore: byId[m.id].awayScore }
+          : m
+      )
+    )
+  }
+
+  const handlePredictionsUpdated = (saved) => {
+    setPredictions((prev) => {
+      const updated = [...prev]
+      saved.forEach((p) => {
+        const id = `${p.entryId}-${p.matchId}`
+        const idx = updated.findIndex((x) => x.id === id)
+        const record = { ...p, id, extractedAt: new Date().toISOString() }
+        if (idx >= 0) updated[idx] = record
+        else updated.push(record)
+      })
+      return updated
+    })
+  }
+
+  const handleQualifiersUpdated = (entryId, saved) => {
+    setQualifiers((prev) => {
+      const without = prev.filter((q) => q.entryId !== entryId)
+      return [...without, ...saved]
+    })
+  }
+
+  const handleTopScorersUpdated = (saved) => {
+    setTopScorerRows((prev) => {
+      const without = prev.filter((r) => r.entryId !== saved.entryId)
+      return [...without, saved]
+    })
+  }
+
+  const sharedProps = {
+    matches,
+    latestResults,
+    formatMatchDate,
+    sheetEntries,
+    sheetEntriesLoading,
+    predictions,
+    qualifiers,
+    topScorerRows,
+    actualQualifiersByRound,
+    actualTopScorers,
+  }
+
   return (
-    <div className="app-shell">
-      <header>
-        <h1>World Cup 2026 Prediction Competition</h1>
-        <p>Latest results, upcoming fixtures, sheet uploads, and the current points leaderboard.</p>
-        <div className="page-nav">
-          <button type="button" onClick={() => setView('dashboard')} className={view === 'dashboard' ? 'active' : ''}>
-            Dashboard
-          </button>
-          <button type="button" onClick={() => setView('sheetEntries')} className={view === 'sheetEntries' ? 'active' : ''}>
-            Uploaded Sheets
-          </button>
-        </div>
-      </header>
-
-      <main>
-        {view === 'dashboard' ? (
-          <>
-            {isAdminAuthenticated ? (
-              <>
-                <section className="card">
-                  <div className="admin-header">
-                    <div><strong>Admin:</strong> {adminUser}</div>
-                    <button type="button" onClick={handleLogout}>Logout</button>
-                  </div>
-                </section>
-
-                <section className="card">
-                  <UploadSheet onUpload={(savedEntry) => {
-                    setSheetEntries((prev) => [...prev, savedEntry.entry])
-                    if (Array.isArray(savedEntry.predictions) && savedEntry.predictions.length > 0) {
-                      setPredictions((prev) => [...prev, ...savedEntry.predictions])
-                    }
-                    if (Array.isArray(savedEntry.qualifiers) && savedEntry.qualifiers.length > 0) {
-                      setQualifiers((prev) => [...prev, ...savedEntry.qualifiers])
-                    }
-                    if (savedEntry.topScorers) {
-                      setTopScorerRows((prev) => {
-                        const without = prev.filter((r) => r.entryId !== savedEntry.topScorers.entryId)
-                        return [...without, savedEntry.topScorers]
-                      })
-                    }
-                  }} />
-                </section>
-
-                <section className="card">
-                  <h2>Uploaded Entries ({sheetEntries.length})</h2>
-                  {sheetEntries.length === 0 ? (
-                    <p>No entries uploaded yet.</p>
-                  ) : (
-                    <button type="button" onClick={() => setView('sheetEntries')}>
-                      View {sheetEntries.length} Entr{sheetEntries.length === 1 ? 'y' : 'ies'}
-                    </button>
-                  )}
-                </section>
-
-                <section className="card">
-                  <OfficialResultsFetcher
-                    matches={matches}
-                    onApplyResults={(updatedMatches) => {
-                      setMatches(updatedMatches)
-                      saveActualResultsToDB(updatedMatches)
-                    }}
-                  />
-                </section>
-
-                <section className="card">
-                  <ActualResultsEditor
-                    matches={matches}
-                    onResultsSaved={(results) => {
-                      const byId = results.reduce((acc, r) => { acc[r.matchId] = r; return acc }, {})
-                      setMatches((prev) =>
-                        prev.map((m) =>
-                          byId[m.id]
-                            ? { ...m, actualHomeScore: byId[m.id].homeScore, actualAwayScore: byId[m.id].awayScore }
-                            : m
-                        )
-                      )
-                    }}
-                  />
-                </section>
-
-                <section className="card">
-                  <ActualQualifiersEditor
-                    actualQualifiersByRound={actualQualifiersByRound}
-                    onSaved={(byRound) => setActualQualifiersByRound(byRound)}
-                  />
-                </section>
-
-                <section className="card">
-                  <ActualTopScorersEditor
-                    actualTopScorers={actualTopScorers}
-                    onSaved={(scorers) => setActualTopScorers(scorers)}
-                  />
-                </section>
-
-                <section className="card">
-                  <h2>Latest Results</h2>
-                  {latestResults.length > 0 ? (
-                    <div className="result-grid">
-                      {latestResults.map((match) => (
-                        <div key={match.id} className="result-card">
-                          <strong>{match.home} {match.actualHomeScore} – {match.actualAwayScore} {match.away}</strong>
-                          <div>{match.stage}</div>
-                          <div>{formatMatchDate(match.datetime)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>No completed match results yet.</p>
-                  )}
-                </section>
-
-                <section className="card">
-                  <h2>Leaderboard</h2>
-                  <Leaderboard entries={leaderboard} />
-                </section>
-              </>
-            ) : (
-              <>
-                <section className="card">
-                  <p className="banner-note">
-                    The paper sheet contains fixed initial World Cup fixtures. Predictions come from uploaded sheet images, and round-by-round qualifier scoring is applied after the opening matches.
-                  </p>
-                </section>
-
-                <section className="card">
-                  <h2>Latest Results</h2>
-                  {latestResults.length > 0 ? (
-                    <div className="result-grid">
-                      {latestResults.map((match) => (
-                        <div key={match.id} className="result-card">
-                          <strong>{match.home} {match.actualHomeScore} – {match.actualAwayScore} {match.away}</strong>
-                          <div>{match.stage}</div>
-                          <div>{formatMatchDate(match.datetime)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>No completed match results are available yet. Scores will appear here once entered.</p>
-                  )}
-                </section>
-
-                <section className="card">
-                  <h2>Next Games</h2>
-                  {upcomingMatches.length > 0 ? (
-                    <div className="result-grid">
-                      {upcomingMatches.map((match) => (
-                        <div key={match.id} className="result-card">
-                          <strong>{match.home} vs {match.away}</strong>
-                          <div>{match.stage}</div>
-                          <div>{formatMatchDate(match.datetime)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>All scheduled fixtures have results entered.</p>
-                  )}
-                </section>
-
-                <section className="card">
-                  <h2>Leaderboard</h2>
-                  <Leaderboard entries={leaderboard} />
-                </section>
-
-                <section className="card">
-                  <AdminLogin onLogin={handleLogin} />
-                </section>
-              </>
-            )}
-          </>
-        ) : (
-          <SheetEntriesPage
-            sheetEntries={sheetEntries}
-            sheetEntriesLoading={sheetEntriesLoading}
-            predictions={predictions}
-            matches={matches}
-            allQualifiers={qualifiers}
-            allTopScorers={topScorerRows}
-            onBack={() => setView('dashboard')}
-            onPredictionsUpdated={(saved) => {
-              setPredictions((prev) => {
-                const updated = [...prev]
-                saved.forEach((p) => {
-                  const id = `${p.entryId}-${p.matchId}`
-                  const idx = updated.findIndex((x) => x.id === id)
-                  const record = { ...p, id, extractedAt: new Date().toISOString() }
-                  if (idx >= 0) updated[idx] = record
-                  else updated.push(record)
-                })
-                return updated
-              })
-            }}
-            onQualifiersUpdated={(entryId, saved) => {
-              setQualifiers((prev) => {
-                const without = prev.filter((q) => q.entryId !== entryId)
-                return [...without, ...saved]
-              })
-            }}
-            onTopScorersUpdated={(saved) => {
-              setTopScorerRows((prev) => {
-                const without = prev.filter((r) => r.entryId !== saved.entryId)
-                return [...without, saved]
-              })
-            }}
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <PublicPage
+            leaderboard={leaderboard}
+            predictionsLoading={predictionsLoading}
+            latestResults={latestResults}
+            upcomingMatches={upcomingMatches}
+            formatMatchDate={formatMatchDate}
           />
-        )}
-      </main>
-    </div>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <AdminPage
+            {...sharedProps}
+            isAdminAuthenticated={isAdminAuthenticated}
+            adminUser={adminUser}
+            handleLogin={handleLogin}
+            handleLogout={handleLogout}
+            onUpload={handleUpload}
+            onResultsSaved={handleResultsSaved}
+            onActualQualifiersSaved={(byRound) => setActualQualifiersByRound(byRound)}
+            onActualTopScorersSaved={(scorers) => setActualTopScorers(scorers)}
+            onApplyResults={(updatedMatches) => {
+              setMatches(updatedMatches)
+              saveActualResultsToDB(updatedMatches)
+            }}
+            onPredictionsUpdated={handlePredictionsUpdated}
+            onQualifiersUpdated={handleQualifiersUpdated}
+            onTopScorersUpdated={handleTopScorersUpdated}
+            adminView={adminView}
+            setAdminView={setAdminView}
+          />
+        }
+      />
+    </Routes>
+  )
+}
+
+function App() {
+  return (
+    <Router>
+      <AppShell />
+    </Router>
   )
 }
 

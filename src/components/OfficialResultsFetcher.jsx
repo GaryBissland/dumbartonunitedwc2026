@@ -13,7 +13,7 @@ function OfficialResultsFetcher({ matches, onApplyResults }) {
 
   const handleFetch = async () => {
     setIsLoading(true)
-    setStatusMessage('Fetching official results...')
+    setStatusMessage('Fetching official results…')
 
     try {
       const remoteMatches = await fetchOfficialMatchResults(sourceUrl)
@@ -25,7 +25,7 @@ function OfficialResultsFetcher({ matches, onApplyResults }) {
         )
       } else {
         setStatusMessage(
-          `Fetched official results successfully and updated ${updatedCount} local match${updatedCount > 1 ? 'es' : ''}.`
+          `Fetched official results and updated ${updatedCount} local match${updatedCount > 1 ? 'es' : ''}.`
         )
       }
 
@@ -39,25 +39,28 @@ function OfficialResultsFetcher({ matches, onApplyResults }) {
 
   return (
     <div>
-      <h2>Fetch Official Match Scores</h2>
-      <p>
-        Use an external score source to populate actual tournament results automatically. If the remote provider changes, you can update
-        the source URL manually.
+      <p style={{ color: '#5a7a9a', fontSize: '0.875rem', lineHeight: 1.6, marginBottom: '16px' }}>
+        Use an external score source to populate actual tournament results automatically. If the remote provider changes, you can update the source URL manually.
       </p>
+
       <label htmlFor="score-source-url">Score source URL</label>
       <input
         id="score-source-url"
         value={sourceUrl}
         onChange={(e) => setSourceUrl(e.target.value)}
+        style={{ marginBottom: '12px' }}
       />
+
       <div className="source-note">
         <strong>Source:</strong> {selectedSource.name}
         <br />
         {selectedSource.description}
       </div>
+
       <button type="button" onClick={handleFetch} disabled={isLoading}>
         {isLoading ? 'Fetching…' : 'Fetch Official Results'}
       </button>
+
       {statusMessage && <p className="status-message">{statusMessage}</p>}
     </div>
   )

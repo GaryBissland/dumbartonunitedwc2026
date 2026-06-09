@@ -37,13 +37,20 @@ function ActualTopScorersEditor({ actualTopScorers, onSaved }) {
 
   return (
     <div>
-      <h2>Set Actual Top Scorers</h2>
-      <p>Enter the three players who actually finished as top goalscorers. Each participant who predicted them correctly earns 10 points.</p>
+      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0a1628', marginBottom: '6px' }}>Set Actual Top Scorers</h2>
+      <p style={{ color: '#5a7a9a', fontSize: '0.875rem', lineHeight: 1.5, marginBottom: '20px' }}>
+        Enter the three players who actually finished as top goalscorers. Each participant who predicted them correctly earns 10 points.
+      </p>
 
       <div className="prediction-editor-header" style={{ marginBottom: '4px' }}>
         <span />
-        <button type="button" onClick={handleSave} disabled={saving} className="save-button">
-          {saving ? 'Saving…' : 'Save top scorers'}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className={`save-button${saveStatus ? ' saved' : ''}`}
+        >
+          {saving ? 'Saving…' : saveStatus ? 'Saved' : 'Save top scorers'}
         </button>
       </div>
       {saveError && <p className="error-text">{saveError}</p>}
@@ -60,7 +67,7 @@ function ActualTopScorersEditor({ actualTopScorers, onSaved }) {
             id={`actual-${key}`}
             list="actual-scorer-options"
             value={val}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => { set(e.target.value); setSaveStatus(null) }}
             placeholder="Player name"
           />
         </div>

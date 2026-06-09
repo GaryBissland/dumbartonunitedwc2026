@@ -16,6 +16,7 @@ function ActualResultsEditor({ matches, onResultsSaved }) {
 
   const handleChange = (matchId, side, val) => {
     if (val !== '' && !/^\d+$/.test(val)) return
+    setSaveStatus(null)
     setScores((prev) => ({ ...prev, [matchId]: { ...prev[matchId], [side]: val } }))
   }
 
@@ -38,7 +39,7 @@ function ActualResultsEditor({ matches, onResultsSaved }) {
         body: JSON.stringify({ results }),
       })
       if (!resp.ok) throw new Error(await resp.text())
-      setSaveStatus(`${results.length} match result${results.length !== 1 ? 's' : ''} saved`)
+      setSaveStatus(`${results.length} result${results.length !== 1 ? 's' : ''} saved`)
       onResultsSaved(results)
     } catch (err) {
       setSaveError(err.message)
@@ -52,13 +53,20 @@ function ActualResultsEditor({ matches, onResultsSaved }) {
 
   return (
     <div>
-      <h2>Enter Actual Match Results</h2>
-      <p>Record the official scores for completed matches. Click Save when done.</p>
+      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0a1628', marginBottom: '6px' }}>Enter Actual Match Results</h2>
+      <p style={{ color: '#5a7a9a', fontSize: '0.875rem', lineHeight: 1.5, marginBottom: '20px' }}>
+        Record the official scores for completed matches. Click Save when done.
+      </p>
 
       <div className="prediction-editor-header" style={{ marginBottom: '16px' }}>
         <span>{filled} of {matches.length} results entered</span>
-        <button type="button" onClick={handleSave} disabled={saving || filled === 0} className="save-button">
-          {saving ? 'Saving…' : 'Save results'}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || filled === 0}
+          className={`save-button${saveStatus ? ' saved' : ''}`}
+        >
+          {saving ? 'Saving…' : saveStatus ? 'Saved' : 'Save results'}
         </button>
       </div>
       {saveError && <p className="error-text">{saveError}</p>}

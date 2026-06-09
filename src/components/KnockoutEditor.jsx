@@ -25,11 +25,13 @@ function KnockoutEditor({ entry, qualifiers, onSaved }) {
   const addTeam = (round) => {
     const team = addInputs[round].trim()
     if (!team || picks[round].includes(team)) return
+    setSaveStatus(null)
     setPicks((prev) => ({ ...prev, [round]: [...prev[round], team] }))
     setAddInputs((prev) => ({ ...prev, [round]: '' }))
   }
 
   const removeTeam = (round, team) => {
+    setSaveStatus(null)
     setPicks((prev) => ({ ...prev, [round]: prev[round].filter((t) => t !== team) }))
   }
 
@@ -68,8 +70,13 @@ function KnockoutEditor({ entry, qualifiers, onSaved }) {
     <div className="knockout-editor">
       <div className="prediction-editor-header">
         <span>{totalPicks} knockout picks</span>
-        <button type="button" onClick={handleSave} disabled={saving} className="save-button">
-          {saving ? 'Saving…' : 'Save knockout picks'}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className={`save-button${saveStatus ? ' saved' : ''}`}
+        >
+          {saving ? 'Saving…' : saveStatus ? 'Saved' : 'Save knockout picks'}
         </button>
       </div>
       {saveError && <p className="error-text">{saveError}</p>}

@@ -22,11 +22,13 @@ function ActualQualifiersEditor({ actualQualifiersByRound, onSaved }) {
   const addTeam = (round) => {
     const team = addInputs[round].trim()
     if (!team || picks[round].includes(team)) return
+    setSaveStatus(null)
     setPicks((prev) => ({ ...prev, [round]: [...prev[round], team] }))
     setAddInputs((prev) => ({ ...prev, [round]: '' }))
   }
 
   const removeTeam = (round, team) => {
+    setSaveStatus(null)
     setPicks((prev) => ({ ...prev, [round]: prev[round].filter((t) => t !== team) }))
   }
 
@@ -50,7 +52,7 @@ function ActualQualifiersEditor({ actualQualifiersByRound, onSaved }) {
         body: JSON.stringify({ qualifiers }),
       })
       if (!resp.ok) throw new Error(await resp.text())
-      setSaveStatus(`Saved ${qualifiers.length} actual qualifier entries`)
+      setSaveStatus(`Saved ${qualifiers.length} qualifier entries`)
       const byRound = {}
       qualifiers.forEach(({ round, team }) => {
         if (!byRound[round]) byRound[round] = []
@@ -68,20 +70,27 @@ function ActualQualifiersEditor({ actualQualifiersByRound, onSaved }) {
 
   return (
     <div>
-      <h2>Set Actual Knockout Round Results</h2>
-      <p>Enter which teams actually reached each knockout round. This is used to calculate points for participants' qualifier picks.</p>
+      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0a1628', marginBottom: '6px' }}>Set Actual Knockout Round Results</h2>
+      <p style={{ color: '#5a7a9a', fontSize: '0.875rem', lineHeight: 1.5, marginBottom: '20px' }}>
+        Enter which teams actually reached each knockout round. This is used to calculate points for participants' qualifier picks.
+      </p>
 
       <div className="prediction-editor-header" style={{ marginBottom: '16px' }}>
         <span>{totalPicks} teams entered across all rounds</span>
-        <button type="button" onClick={handleSave} disabled={saving} className="save-button">
-          {saving ? 'Saving…' : 'Save actual qualifiers'}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className={`save-button${saveStatus ? ' saved' : ''}`}
+        >
+          {saving ? 'Saving…' : saveStatus ? 'Saved' : 'Save actual qualifiers'}
         </button>
       </div>
       {saveError && <p className="error-text">{saveError}</p>}
       {saveStatus && <p className="save-status">{saveStatus}</p>}
 
       {ROUNDS.map((round) => (
-        <div key={round} className="knockout-round-block" style={{ marginBottom: '16px' }}>
+        <div key={round} className="knockout-round-block" style={{ marginBottom: '18px' }}>
           <h4>
             {round}
             <span className="round-size-hint"> — {picks[round].length}/{ROUND_MAX[round]}</span>

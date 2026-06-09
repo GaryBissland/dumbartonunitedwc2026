@@ -45,8 +45,13 @@ function TopScorerEditor({ entry, topScorers, onSaved }) {
     <div className="top-scorer-editor">
       <div className="prediction-editor-header">
         <span>Top scorer picks</span>
-        <button type="button" onClick={handleSave} disabled={saving} className="save-button">
-          {saving ? 'Saving…' : 'Save scorers'}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className={`save-button${saveStatus ? ' saved' : ''}`}
+        >
+          {saving ? 'Saving…' : saveStatus ? 'Saved' : 'Save scorers'}
         </button>
       </div>
       {saveError && <p className="error-text">{saveError}</p>}
@@ -63,7 +68,7 @@ function TopScorerEditor({ entry, topScorers, onSaved }) {
             id={`${entry.id}-${key}`}
             list={`scorer-options-${entry.id}`}
             value={val}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => { set(e.target.value); setSaveStatus(null) }}
             placeholder="Player name"
           />
         </div>

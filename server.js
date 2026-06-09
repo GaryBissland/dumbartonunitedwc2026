@@ -1,29 +1,21 @@
 require('dotenv').config()
 const express = require('express')
 const multer = require('multer')
-const sqlite3 = require('sqlite3').verbose()
 const path = require('path')
-const fs = require('fs')
+const { createClient } = require('@libsql/client')
 
 const app = express()
 const PORT = process.env.PORT || 4000
-const uploadDir = path.join(__dirname, 'uploads')
-const dbFile = path.join(__dirname, 'sheet-entries.db')
 const sampleMatches = require('./src/data/matches.json')
 
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true })
-}
-
-const db = new sqlite3.Database(dbFile, (err) => {
-  if (err) {
-    console.error('Unable to open SQLite database:', err)
-    process.exit(1)
-  }
+// Works with Turso remote (libsql://...) and local SQLite (file:...)
+const db = createClient({
+  url: process.env.TURSO_DATABASE_URL || 'file:sheet-entries.db',
+  authToken: process.env.TURSO_AUTH_TOKEN || undefined,
 })
 
-db.serialize(() => {
-  db.run(
+async function initDb() {
+  const tables = [
     `CREATE TABLE IF NOT EXISTS sheet_entries (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -32,10 +24,7 @@ db.serialize(() => {
       frontUrl TEXT NOT NULL,
       backUrl TEXT NOT NULL,
       submittedAt TEXT NOT NULL
-    )`
-  )
-
-  db.run(
+    )`,
     `CREATE TABLE IF NOT EXISTS sheet_predictions (
       id TEXT PRIMARY KEY,
       entryId TEXT NOT NULL,
@@ -45,36 +34,7 @@ db.serialize(() => {
       homeScore INTEGER NOT NULL,
       awayScore INTEGER NOT NULL,
       extractedAt TEXT NOT NULL
-    )`
-  )
-
-  db.run(
-    `CREATE TABLE IF NOT EXISTS actual_match_results (
-      matchId TEXT PRIMARY KEY,
-      homeScore INTEGER NOT NULL,
-      awayScore INTEGER NOT NULL,
-      updatedAt TEXT NOT NULL
-    )`
-  )
-
-  db.run(
-    `CREATE TABLE IF NOT EXISTS actual_qualifiers (
-      round TEXT NOT NULL,
-      team TEXT NOT NULL,
-      PRIMARY KEY (round, team)
-    )`
-  )
-
-  db.run(
-    `CREATE TABLE IF NOT EXISTS actual_top_scorers (
-      id INTEGER PRIMARY KEY,
-      scorer1 TEXT NOT NULL DEFAULT '',
-      scorer2 TEXT NOT NULL DEFAULT '',
-      scorer3 TEXT NOT NULL DEFAULT ''
-    )`
-  )
-
-  db.run(
+    )`,
     `CREATE TABLE IF NOT EXISTS sheet_qualifiers (
       id TEXT PRIMARY KEY,
       entryId TEXT NOT NULL,
@@ -82,10 +42,7 @@ db.serialize(() => {
       round TEXT NOT NULL,
       team TEXT NOT NULL,
       extractedAt TEXT NOT NULL
-    )`
-  )
-
-  db.run(
+    )`,
     `CREATE TABLE IF NOT EXISTS sheet_top_scorers (
       id TEXT PRIMARY KEY,
       entryId TEXT NOT NULL,
@@ -94,20 +51,40 @@ db.serialize(() => {
       scorer2 TEXT NOT NULL,
       scorer3 TEXT NOT NULL,
       extractedAt TEXT NOT NULL
-    )`
-  )
-})
+    )`,
+    `CREATE TABLE IF NOT EXISTS sheet_images (
+      id TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      contentType TEXT NOT NULL,
+      createdAt TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS actual_match_results (
+      matchId TEXT PRIMARY KEY,
+      homeScore INTEGER NOT NULL,
+      awayScore INTEGER NOT NULL,
+      updatedAt TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS actual_qualifiers (
+      round TEXT NOT NULL,
+      team TEXT NOT NULL,
+      PRIMARY KEY (round, team)
+    )`,
+    `CREATE TABLE IF NOT EXISTS actual_top_scorers (
+      id INTEGER PRIMARY KEY,
+      scorer1 TEXT NOT NULL DEFAULT '',
+      scorer2 TEXT NOT NULL DEFAULT '',
+      scorer3 TEXT NOT NULL DEFAULT ''
+    )`,
+  ]
+  for (const sql of tables) {
+    await db.execute(sql)
+  }
+}
 
-const storage = multer.diskStorage({
-  destination: uploadDir,
-  filename: (req, file, cb) => {
-    const safeName = file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-    cb(null, `uploaded-${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`)
-  },
-})
-const upload = multer({ storage })
+// Memory storage — no local disk writes, works in serverless and locally
+const upload = multer({ storage: multer.memoryStorage() })
 
-app.use(express.json())
+app.use(express.json({ limit: '10mb' }))
 
 function normalizeTeamName(value) {
   return value.toString().trim().toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ')
@@ -123,129 +100,13 @@ function findMatchByTeams(homeTeam, awayTeam) {
   )
 }
 
-function extractPredictionsFromText(text, name, entryId) {
-  // Split preserving blank lines so we can do line-index lookahead
-  const lines = text.replace(/\r/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean)
-  const predictions = []
-  const usedMatchIds = new Set()
-
-  function pushPrediction(m, hs, as_) {
-    if (m && !usedMatchIds.has(m.id)) {
-      usedMatchIds.add(m.id)
-      predictions.push({ id: `${entryId}-${m.id}`, entryId, name, matchId: m.id, round: m.stage, homeScore: hs, awayScore: as_, extractedAt: new Date().toISOString() })
-    }
-  }
-
-  function stripDate(line) {
-    return line
-      .replace(/^\d{1,2}\s+[A-Za-z]+\s+\d{1,2}\.?\d*\s*[ap]m\s*/i, '')
-      .replace(/^\d{1,2}\.?\d*\s*[ap]m\s*/i, '')
-      .trim()
-  }
-
-  function isDateOrHeader(line) {
-    return /^\d{1,2}\s+[A-Za-z]/.test(line) ||
-      /^\d{1,2}\.?\d*\s*[ap]m/i.test(line) ||
-      /^(group|score|pts|round|last|choose|finalists|winner|golden|total|name|world)/i.test(line)
-  }
-
-  // Normalise common OCR digit/letter confusions before score parsing
-  function normDigits(s) {
-    return s.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1')
-  }
-
-  // Parse a score string: "20"→[2,0], "0 2"→[0,2], "2-0"→[2,0]. Tolerates I→1, O→0.
-  function parseScore(s) {
-    const n = normDigits(s)
-    const two = n.match(/^([0-9])([0-9])$/)
-    if (two) return [+two[1], +two[2]]
-    const spaced = n.match(/^([0-9])\s*[-:]\s*([0-9])$/) || n.match(/^([0-9])\s+([0-9])$/)
-    if (spaced) return [+spaced[1], +spaced[2]]
-    return null
-  }
-
-  // Return the digit value of a single-char token after normalisation, or null
-  function singleDigit(s) {
-    const n = normDigits(s)
-    return /^[0-9]$/.test(n) ? +n : null
-  }
-
-  // Regex to detect a "X V Y" match line (with optional inline score at the end)
-  const vRe = /^(.+?)\s+[Vv]\s+(.+?)(?:\s+([0-9])\s+([0-9]))?$/
-
-  for (let i = 0; i < lines.length; i++) {
-    const clean = stripDate(lines[i])
-    const vm = clean.match(vRe)
-    if (!vm) continue
-
-    const rawHome = vm[1].trim()
-    const rawAway = vm[2].trim()
-
-    // Skip garbage lines where team name capture is too short or too long
-    if (rawHome.length < 2 || rawAway.length < 2 || rawHome.length > 50 || rawAway.length > 50) continue
-
-    let hs, as_
-
-    if (vm[3] !== undefined) {
-      // Score is inline at end of the match line
-      hs = +vm[3]; as_ = +vm[4]
-    } else {
-      // Look ahead for a score, handling:
-      //   "20" / "0 2" / "0-2"  → single line
-      //   "2" then "0"          → two consecutive single-digit lines
-      //   "I", "O"              → normalised to "1", "0"
-      let found = false
-      let pendingSingle = null
-
-      for (let j = i + 1; j <= Math.min(i + 7, lines.length - 1); j++) {
-        const nl = lines[j]
-
-        if (isDateOrHeader(nl)) {
-          // A date line that also embeds a match (e.g. "18 June 11pm Canada V Qatar") stops us
-          if (/\s+[Vv]\s+/.test(stripDate(nl))) { pendingSingle = null; break }
-          continue // plain date lines don't reset pending single
-        }
-
-        // Another match line stops us
-        if (/\s+[Vv]\s+/.test(stripDate(nl))) { pendingSingle = null; break }
-
-        // Full 2-char or spaced score (with OCR normalisation)
-        const sc = parseScore(nl)
-        if (sc) { hs = sc[0]; as_ = sc[1]; found = true; break }
-
-        // Single digit (or normalised look-alike) — accumulate; two in a row = score
-        const d = singleDigit(nl)
-        if (d !== null) {
-          if (pendingSingle !== null) { hs = pendingSingle; as_ = d; found = true; break }
-          pendingSingle = d
-        } else {
-          pendingSingle = null // non-digit noise resets
-        }
-      }
-      if (!found) continue
-    }
-
-    let m = findMatchByTeams(rawHome, rawAway)
-    if (m) {
-      pushPrediction(m, hs, as_)
-    } else {
-      m = findMatchByTeams(rawAway, rawHome)
-      if (m) pushPrediction(m, as_, hs)
-    }
-  }
-
-  return predictions
-}
-
-async function extractWithClaude(imagePath) {
+async function extractWithClaude(imageBuffer, mediaType) {
   const Anthropic = require('@anthropic-ai/sdk')
   const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set in .env')
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set in environment')
 
   const client = new Anthropic({ apiKey })
-  const ext = path.extname(imagePath).toLowerCase()
-  const mediaType = ext === '.png' ? 'image/png' : 'image/jpeg'
-  const imageBase64 = fs.readFileSync(imagePath).toString('base64')
+  const imageBase64 = imageBuffer.toString('base64')
 
   const message = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
@@ -254,10 +115,7 @@ async function extractWithClaude(imagePath) {
       {
         role: 'user',
         content: [
-          {
-            type: 'image',
-            source: { type: 'base64', media_type: mediaType, data: imageBase64 },
-          },
+          { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } },
           {
             type: 'text',
             text: `This is a World Cup 2026 prediction sheet. It is a table where each row contains TWO matches side by side:
@@ -282,26 +140,20 @@ Rules:
   })
 
   const raw = message.content[0]?.text ?? ''
-  console.log('Claude response for', path.basename(imagePath), ':\n', raw)
+  console.log('Claude front-sheet response:\n', raw)
   const jsonMatch = raw.match(/\[[\s\S]*\]/)
   if (!jsonMatch) return []
-  try {
-    return JSON.parse(jsonMatch[0])
-  } catch {
-    console.error('Failed to parse Claude JSON response')
-    return []
-  }
+  try { return JSON.parse(jsonMatch[0]) }
+  catch { return [] }
 }
 
-async function extractBackSheetWithClaude(imagePath) {
+async function extractBackSheetWithClaude(imageBuffer, mediaType) {
   const Anthropic = require('@anthropic-ai/sdk')
   const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set in .env')
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set in environment')
 
   const client = new Anthropic({ apiKey })
-  const ext = path.extname(imagePath).toLowerCase()
-  const mediaType = ext === '.png' ? 'image/png' : 'image/jpeg'
-  const imageBase64 = fs.readFileSync(imagePath).toString('base64')
+  const imageBase64 = imageBuffer.toString('base64')
 
   const message = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
@@ -310,10 +162,7 @@ async function extractBackSheetWithClaude(imagePath) {
       {
         role: 'user',
         content: [
-          {
-            type: 'image',
-            source: { type: 'base64', media_type: mediaType, data: imageBase64 },
-          },
+          { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } },
           {
             type: 'text',
             text: `This is the back of a World Cup 2026 prediction sheet. It has two sections:
@@ -355,24 +204,20 @@ Rules:
   })
 
   const raw = message.content[0]?.text ?? ''
-  console.log('Claude back-sheet response for', path.basename(imagePath), ':\n', raw)
+  console.log('Claude back-sheet response:\n', raw)
   const jsonMatch = raw.match(/\{[\s\S]*\}/)
   if (!jsonMatch) return { qualifiers: {}, topScorers: [] }
-  try {
-    return JSON.parse(jsonMatch[0])
-  } catch {
-    console.error('Failed to parse Claude back-sheet JSON')
-    return { qualifiers: {}, topScorers: [] }
-  }
+  try { return JSON.parse(jsonMatch[0]) }
+  catch { return { qualifiers: {}, topScorers: [] } }
 }
 
-async function extractPredictions(imagePaths, name, entryId) {
+async function extractPredictions(imageFiles, name, entryId) {
   const usedMatchIds = new Set()
   const predictions = []
 
-  for (const imagePath of imagePaths) {
-    const items = await extractWithClaude(imagePath)
-    console.log(`Claude extracted ${items.length} items from`, path.basename(imagePath))
+  for (const { buffer, mediaType } of imageFiles) {
+    const items = await extractWithClaude(buffer, mediaType)
+    console.log(`Claude extracted ${items.length} items`)
 
     for (const item of items) {
       if (typeof item.homeScore !== 'number' || typeof item.awayScore !== 'number') continue
@@ -402,44 +247,61 @@ async function extractPredictions(imagePaths, name, entryId) {
       })
     }
   }
-
   return predictions
 }
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' })
-})
+// ─── Routes ──────────────────────────────────────────────────────────────────
 
-app.get('/api/sheet-entries', (req, res) => {
-  db.all('SELECT * FROM sheet_entries ORDER BY submittedAt DESC', (err, rows) => {
-    if (err) {
-      console.error('Error reading sheet entries:', err)
-      return res.status(500).json({ error: 'Unable to read sheet entries' })
-    }
-    res.json(rows)
-  })
-})
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }))
 
-app.get('/api/predictions', (req, res) => {
-  db.all('SELECT * FROM sheet_predictions ORDER BY extractedAt DESC', (err, rows) => {
-    if (err) {
-      console.error('Error reading predictions:', err)
-      return res.status(500).json({ error: 'Unable to read predictions' })
-    }
-    res.json(rows)
-  })
-})
-
-// Debug endpoint: provide ?file=<uploaded-file-name> to run Claude extraction
-app.get('/api/debug-ocr', async (req, res) => {
-  const file = req.query.file
-  if (!file) return res.status(400).json({ error: 'file query parameter is required' })
-
-  const fullPath = path.join(uploadDir, path.basename(file))
-  if (!fs.existsSync(fullPath)) return res.status(404).json({ error: 'file not found' })
-
+app.get('/api/uploads/:id', async (req, res) => {
   try {
-    const items = await extractWithClaude(fullPath)
+    const result = await db.execute({
+      sql: 'SELECT data, contentType FROM sheet_images WHERE id = ?',
+      args: [req.params.id],
+    })
+    if (!result.rows.length) return res.status(404).send('Not found')
+    const row = result.rows[0]
+    res.setHeader('Content-Type', row.contentType)
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+    res.send(Buffer.from(row.data, 'base64'))
+  } catch (err) {
+    res.status(500).send('Error reading image')
+  }
+})
+
+app.get('/api/sheet-entries', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM sheet_entries ORDER BY submittedAt DESC')
+    res.json(result.rows)
+  } catch (err) {
+    console.error('Error reading sheet entries:', err)
+    res.status(500).json({ error: 'Unable to read sheet entries' })
+  }
+})
+
+app.get('/api/predictions', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM sheet_predictions ORDER BY extractedAt DESC')
+    res.json(result.rows)
+  } catch (err) {
+    console.error('Error reading predictions:', err)
+    res.status(500).json({ error: 'Unable to read predictions' })
+  }
+})
+
+app.get('/api/debug-ocr', async (req, res) => {
+  const { imageId } = req.query
+  if (!imageId) return res.status(400).json({ error: 'imageId query parameter is required' })
+  try {
+    const imgResult = await db.execute({
+      sql: 'SELECT data, contentType FROM sheet_images WHERE id = ?',
+      args: [imageId],
+    })
+    if (!imgResult.rows.length) return res.status(404).json({ error: 'image not found' })
+    const row = imgResult.rows[0]
+    const buffer = Buffer.from(row.data, 'base64')
+    const items = await extractWithClaude(buffer, row.contentType)
     const predictions = []
     const usedMatchIds = new Set()
     for (const item of items) {
@@ -452,7 +314,7 @@ app.get('/api/debug-ocr', async (req, res) => {
       usedMatchIds.add(match.id)
       predictions.push({ matchId: match.id, round: match.stage, home: match.home, away: match.away, homeScore: hs, awayScore: as_ })
     }
-    return res.json({ file: path.basename(file), claudeItems: items, predictions })
+    return res.json({ imageId, claudeItems: items, predictions })
   } catch (err) {
     console.error('Extraction failed:', err)
     return res.status(500).json({ error: 'Extraction failed', details: String(err) })
@@ -462,265 +324,287 @@ app.get('/api/debug-ocr', async (req, res) => {
 app.post('/api/sheet-entries', upload.fields([
   { name: 'frontFile', maxCount: 1 },
   { name: 'backFile', maxCount: 1 },
-]), (req, res) => {
-  const { name } = req.body
-  const frontFile = req.files?.frontFile?.[0]
-  const backFile = req.files?.backFile?.[0]
+]), async (req, res) => {
+  try {
+    const { name } = req.body
+    const frontFile = req.files?.frontFile?.[0]
+    const backFile = req.files?.backFile?.[0]
 
-  if (!name || !frontFile || !backFile) {
-    return res.status(400).json({ error: 'Name, frontFile, and backFile are required.' })
-  }
-
-  const id = `${name.trim()}-${Date.now()}`
-  const submittedAt = new Date().toISOString()
-  const entry = {
-    id,
-    name: name.trim(),
-    frontFileName: frontFile.originalname,
-    backFileName: backFile.originalname,
-    frontUrl: `/uploads/${path.basename(frontFile.path)}`,
-    backUrl: `/uploads/${path.basename(backFile.path)}`,
-    submittedAt,
-  }
-
-  db.run(
-    `INSERT INTO sheet_entries (id, name, frontFileName, backFileName, frontUrl, backUrl, submittedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [entry.id, entry.name, entry.frontFileName, entry.backFileName, entry.frontUrl, entry.backUrl, entry.submittedAt],
-    async (err) => {
-      if (err) {
-        console.error('Error saving sheet entry:', err)
-        return res.status(500).json({ error: 'Unable to save sheet entry' })
-      }
-
-      let predictions = []
-      let qualifierRows = []
-      let topScorerRow = null
-      const now = new Date().toISOString()
-
-      try {
-        console.log('Extracting score predictions (front sheet) for entry', entry.id)
-        predictions = await extractPredictions([frontFile.path], entry.name, entry.id)
-
-        if (predictions.length > 0) {
-          const insert = db.prepare(
-            `INSERT INTO sheet_predictions (id, entryId, name, matchId, round, homeScore, awayScore, extractedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          predictions.forEach((p) => {
-            insert.run(p.id, p.entryId, p.name, p.matchId, p.round, p.homeScore, p.awayScore, p.extractedAt)
-          })
-          insert.finalize()
-        }
-      } catch (err) {
-        console.error('Score prediction extraction failed:', err)
-      }
-
-      try {
-        console.log('Extracting knockout/top-scorer picks (back sheet) for entry', entry.id)
-        const backData = await extractBackSheetWithClaude(backFile.path)
-        const knockoutRounds = ['Round of 32', 'Last 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winner']
-
-        knockoutRounds.forEach((round) => {
-          const teams = Array.isArray(backData.qualifiers?.[round]) ? backData.qualifiers[round] : []
-          teams.forEach((team) => {
-            if (team && typeof team === 'string') {
-              qualifierRows.push({
-                id: `${entry.id}-${round}-${team}`,
-                entryId: entry.id,
-                name: entry.name,
-                round,
-                team: team.trim(),
-                extractedAt: now,
-              })
-            }
-          })
-        })
-
-        if (qualifierRows.length > 0) {
-          const insert = db.prepare(
-            `INSERT OR REPLACE INTO sheet_qualifiers (id, entryId, name, round, team, extractedAt)
-             VALUES (?, ?, ?, ?, ?, ?)`
-          )
-          qualifierRows.forEach((q) => insert.run(q.id, q.entryId, q.name, q.round, q.team, q.extractedAt))
-          insert.finalize()
-        }
-
-        const scorers = Array.isArray(backData.topScorers) ? backData.topScorers.filter(Boolean) : []
-        if (scorers.length > 0) {
-          topScorerRow = {
-            id: entry.id,
-            entryId: entry.id,
-            name: entry.name,
-            scorer1: scorers[0] || '',
-            scorer2: scorers[1] || '',
-            scorer3: scorers[2] || '',
-            extractedAt: now,
-          }
-          db.run(
-            `INSERT OR REPLACE INTO sheet_top_scorers (id, entryId, name, scorer1, scorer2, scorer3, extractedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [topScorerRow.id, topScorerRow.entryId, topScorerRow.name, topScorerRow.scorer1, topScorerRow.scorer2, topScorerRow.scorer3, topScorerRow.extractedAt]
-          )
-        }
-      } catch (err) {
-        console.error('Back-sheet extraction failed:', err)
-      }
-
-      res.json({ entry, predictions, qualifiers: qualifierRows, topScorers: topScorerRow })
+    if (!name || !frontFile || !backFile) {
+      return res.status(400).json({ error: 'Name, frontFile, and backFile are required.' })
     }
-  )
+
+    const now = new Date().toISOString()
+    const ts = Date.now()
+    const id = `${name.trim()}-${ts}`
+    const frontImageId = `img-${ts}-front`
+    const backImageId = `img-${ts}-back`
+
+    await db.batch([
+      {
+        sql: 'INSERT INTO sheet_images (id, data, contentType, createdAt) VALUES (?, ?, ?, ?)',
+        args: [frontImageId, frontFile.buffer.toString('base64'), frontFile.mimetype, now],
+      },
+      {
+        sql: 'INSERT INTO sheet_images (id, data, contentType, createdAt) VALUES (?, ?, ?, ?)',
+        args: [backImageId, backFile.buffer.toString('base64'), backFile.mimetype, now],
+      },
+    ], 'write')
+
+    const entry = {
+      id,
+      name: name.trim(),
+      frontFileName: frontFile.originalname,
+      backFileName: backFile.originalname,
+      frontUrl: `/api/uploads/${frontImageId}`,
+      backUrl: `/api/uploads/${backImageId}`,
+      submittedAt: now,
+    }
+
+    await db.execute({
+      sql: `INSERT INTO sheet_entries (id, name, frontFileName, backFileName, frontUrl, backUrl, submittedAt) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      args: [entry.id, entry.name, entry.frontFileName, entry.backFileName, entry.frontUrl, entry.backUrl, entry.submittedAt],
+    })
+
+    let predictions = []
+    let qualifierRows = []
+    let topScorerRow = null
+
+    try {
+      console.log('Extracting score predictions (front sheet) for entry', entry.id)
+      predictions = await extractPredictions(
+        [{ buffer: frontFile.buffer, mediaType: frontFile.mimetype }],
+        entry.name,
+        entry.id
+      )
+      if (predictions.length > 0) {
+        await db.batch(
+          predictions.map((p) => ({
+            sql: 'INSERT INTO sheet_predictions (id, entryId, name, matchId, round, homeScore, awayScore, extractedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            args: [p.id, p.entryId, p.name, p.matchId, p.round, p.homeScore, p.awayScore, p.extractedAt],
+          })),
+          'write'
+        )
+      }
+    } catch (err) {
+      console.error('Score prediction extraction failed:', err)
+    }
+
+    try {
+      console.log('Extracting knockout/top-scorer picks (back sheet) for entry', entry.id)
+      const backData = await extractBackSheetWithClaude(backFile.buffer, backFile.mimetype)
+      const knockoutRounds = ['Round of 32', 'Last 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winner']
+
+      knockoutRounds.forEach((round) => {
+        const teams = Array.isArray(backData.qualifiers?.[round]) ? backData.qualifiers[round] : []
+        teams.forEach((team) => {
+          if (team && typeof team === 'string') {
+            qualifierRows.push({
+              id: `${entry.id}-${round}-${team}`,
+              entryId: entry.id,
+              name: entry.name,
+              round,
+              team: team.trim(),
+              extractedAt: now,
+            })
+          }
+        })
+      })
+
+      if (qualifierRows.length > 0) {
+        await db.batch(
+          qualifierRows.map((q) => ({
+            sql: 'INSERT OR REPLACE INTO sheet_qualifiers (id, entryId, name, round, team, extractedAt) VALUES (?, ?, ?, ?, ?, ?)',
+            args: [q.id, q.entryId, q.name, q.round, q.team, q.extractedAt],
+          })),
+          'write'
+        )
+      }
+
+      const scorers = Array.isArray(backData.topScorers) ? backData.topScorers.filter(Boolean) : []
+      if (scorers.length > 0) {
+        topScorerRow = {
+          id: entry.id,
+          entryId: entry.id,
+          name: entry.name,
+          scorer1: scorers[0] || '',
+          scorer2: scorers[1] || '',
+          scorer3: scorers[2] || '',
+          extractedAt: now,
+        }
+        await db.execute({
+          sql: 'INSERT OR REPLACE INTO sheet_top_scorers (id, entryId, name, scorer1, scorer2, scorer3, extractedAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          args: [topScorerRow.id, topScorerRow.entryId, topScorerRow.name, topScorerRow.scorer1, topScorerRow.scorer2, topScorerRow.scorer3, topScorerRow.extractedAt],
+        })
+      }
+    } catch (err) {
+      console.error('Back-sheet extraction failed:', err)
+    }
+
+    res.json({ entry, predictions, qualifiers: qualifierRows, topScorers: topScorerRow })
+  } catch (err) {
+    console.error('Error saving sheet entry:', err)
+    res.status(500).json({ error: 'Unable to save sheet entry' })
+  }
 })
 
-app.post('/api/predictions/bulk-upsert', (req, res) => {
+app.post('/api/predictions/bulk-upsert', async (req, res) => {
   const { predictions } = req.body
   if (!Array.isArray(predictions) || predictions.length === 0) {
     return res.status(400).json({ error: 'predictions array required' })
   }
-
-  const stmt = db.prepare(
-    `INSERT INTO sheet_predictions (id, entryId, name, matchId, round, homeScore, awayScore, extractedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET homeScore=excluded.homeScore, awayScore=excluded.awayScore, extractedAt=excluded.extractedAt`
-  )
-
-  const errors = []
-  predictions.forEach((p) => {
-    const id = `${p.entryId}-${p.matchId}`
-    stmt.run(id, p.entryId, p.name, p.matchId, p.round, p.homeScore, p.awayScore, new Date().toISOString(), (err) => {
-      if (err) errors.push(err.message)
-    })
-  })
-
-  stmt.finalize((err) => {
-    if (err) return res.status(500).json({ error: 'Failed to save predictions', details: err.message })
-    if (errors.length > 0) return res.status(500).json({ error: 'Some predictions failed', details: errors })
+  const now = new Date().toISOString()
+  try {
+    await db.batch(
+      predictions.map((p) => ({
+        sql: `INSERT INTO sheet_predictions (id, entryId, name, matchId, round, homeScore, awayScore, extractedAt)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET homeScore=excluded.homeScore, awayScore=excluded.awayScore, extractedAt=excluded.extractedAt`,
+        args: [`${p.entryId}-${p.matchId}`, p.entryId, p.name, p.matchId, p.round, p.homeScore, p.awayScore, now],
+      })),
+      'write'
+    )
     res.json({ saved: predictions.length })
-  })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save predictions', details: String(err) })
+  }
 })
 
-app.get('/api/actual-results', (req, res) => {
-  db.all('SELECT * FROM actual_match_results', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Unable to read actual results' })
-    res.json(rows)
-  })
+app.get('/api/actual-results', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM actual_match_results')
+    res.json(result.rows)
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to read actual results' })
+  }
 })
 
-app.post('/api/actual-results/bulk-upsert', (req, res) => {
+app.post('/api/actual-results/bulk-upsert', async (req, res) => {
   const { results } = req.body
   if (!Array.isArray(results) || results.length === 0) {
     return res.status(400).json({ error: 'results array required' })
   }
   const now = new Date().toISOString()
-  const stmt = db.prepare(
-    `INSERT OR REPLACE INTO actual_match_results (matchId, homeScore, awayScore, updatedAt) VALUES (?, ?, ?, ?)`
-  )
-  results.forEach((r) => stmt.run(r.matchId, r.homeScore, r.awayScore, now))
-  stmt.finalize((err) => {
-    if (err) return res.status(500).json({ error: 'Failed to save results' })
+  try {
+    await db.batch(
+      results.map((r) => ({
+        sql: 'INSERT OR REPLACE INTO actual_match_results (matchId, homeScore, awayScore, updatedAt) VALUES (?, ?, ?, ?)',
+        args: [r.matchId, r.homeScore, r.awayScore, now],
+      })),
+      'write'
+    )
     res.json({ saved: results.length })
-  })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save results' })
+  }
 })
 
-app.get('/api/actual-qualifiers', (req, res) => {
-  db.all('SELECT round, team FROM actual_qualifiers ORDER BY round, team', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Unable to read actual qualifiers' })
-    res.json(rows)
-  })
+app.get('/api/actual-qualifiers', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT round, team FROM actual_qualifiers ORDER BY round, team')
+    res.json(result.rows)
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to read actual qualifiers' })
+  }
 })
 
-app.post('/api/actual-qualifiers/save', (req, res) => {
+app.post('/api/actual-qualifiers/save', async (req, res) => {
   const { qualifiers } = req.body
   if (!Array.isArray(qualifiers)) return res.status(400).json({ error: 'qualifiers array required' })
-
-  db.run('DELETE FROM actual_qualifiers', (delErr) => {
-    if (delErr) return res.status(500).json({ error: 'Failed to clear qualifiers' })
-    if (qualifiers.length === 0) return res.json({ saved: 0 })
-
-    const stmt = db.prepare(`INSERT INTO actual_qualifiers (round, team) VALUES (?, ?)`)
-    qualifiers.forEach((q) => stmt.run(q.round, q.team))
-    stmt.finalize((err) => {
-      if (err) return res.status(500).json({ error: 'Failed to save qualifiers' })
-      res.json({ saved: qualifiers.length })
-    })
-  })
+  try {
+    const ops = [{ sql: 'DELETE FROM actual_qualifiers', args: [] }]
+    qualifiers.forEach((q) => ops.push({
+      sql: 'INSERT INTO actual_qualifiers (round, team) VALUES (?, ?)',
+      args: [q.round, q.team],
+    }))
+    await db.batch(ops, 'write')
+    res.json({ saved: qualifiers.length })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save qualifiers' })
+  }
 })
 
-app.get('/api/actual-top-scorers', (req, res) => {
-  db.get('SELECT scorer1, scorer2, scorer3 FROM actual_top_scorers WHERE id = 1', (err, row) => {
-    if (err) return res.status(500).json({ error: 'Unable to read top scorers' })
-    res.json(row || null)
-  })
+app.get('/api/actual-top-scorers', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT scorer1, scorer2, scorer3 FROM actual_top_scorers WHERE id = 1')
+    res.json(result.rows[0] || null)
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to read top scorers' })
+  }
 })
 
-app.post('/api/actual-top-scorers/save', (req, res) => {
+app.post('/api/actual-top-scorers/save', async (req, res) => {
   const { scorer1, scorer2, scorer3 } = req.body
-  db.run(
-    `INSERT OR REPLACE INTO actual_top_scorers (id, scorer1, scorer2, scorer3) VALUES (1, ?, ?, ?)`,
-    [scorer1 || '', scorer2 || '', scorer3 || ''],
-    (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to save top scorers' })
-      res.json({ saved: true })
-    }
-  )
+  try {
+    await db.execute({
+      sql: 'INSERT OR REPLACE INTO actual_top_scorers (id, scorer1, scorer2, scorer3) VALUES (1, ?, ?, ?)',
+      args: [scorer1 || '', scorer2 || '', scorer3 || ''],
+    })
+    res.json({ saved: true })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save top scorers' })
+  }
 })
 
-app.get('/api/sheet-qualifiers', (req, res) => {
-  db.all('SELECT * FROM sheet_qualifiers ORDER BY entryId, round, team', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Unable to read qualifiers' })
-    res.json(rows)
-  })
+app.get('/api/sheet-qualifiers', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM sheet_qualifiers ORDER BY entryId, round, team')
+    res.json(result.rows)
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to read qualifiers' })
+  }
 })
 
-app.get('/api/sheet-top-scorers', (req, res) => {
-  db.all('SELECT * FROM sheet_top_scorers ORDER BY entryId', (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Unable to read top scorers' })
-    res.json(rows)
-  })
+app.get('/api/sheet-top-scorers', async (req, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM sheet_top_scorers ORDER BY entryId')
+    res.json(result.rows)
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to read top scorers' })
+  }
 })
 
-app.post('/api/sheet-qualifiers/bulk-upsert', (req, res) => {
+app.post('/api/sheet-qualifiers/bulk-upsert', async (req, res) => {
   const { entryId, name, qualifiers } = req.body
   if (!entryId || !Array.isArray(qualifiers)) {
     return res.status(400).json({ error: 'entryId and qualifiers array required' })
   }
-
   const now = new Date().toISOString()
-  db.run('DELETE FROM sheet_qualifiers WHERE entryId = ?', [entryId], (delErr) => {
-    if (delErr) return res.status(500).json({ error: 'Failed to clear existing qualifiers' })
-    if (qualifiers.length === 0) return res.json({ saved: 0 })
-
-    const stmt = db.prepare(
-      `INSERT INTO sheet_qualifiers (id, entryId, name, round, team, extractedAt) VALUES (?, ?, ?, ?, ?, ?)`
-    )
-    qualifiers.forEach((q) => {
-      stmt.run(`${entryId}-${q.round}-${q.team}`, entryId, name, q.round, q.team, now)
-    })
-    stmt.finalize((err) => {
-      if (err) return res.status(500).json({ error: 'Failed to save qualifiers' })
-      res.json({ saved: qualifiers.length })
-    })
-  })
+  try {
+    const ops = [{ sql: 'DELETE FROM sheet_qualifiers WHERE entryId = ?', args: [entryId] }]
+    qualifiers.forEach((q) => ops.push({
+      sql: 'INSERT INTO sheet_qualifiers (id, entryId, name, round, team, extractedAt) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [`${entryId}-${q.round}-${q.team}`, entryId, name, q.round, q.team, now],
+    }))
+    await db.batch(ops, 'write')
+    res.json({ saved: qualifiers.length })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save qualifiers' })
+  }
 })
 
-app.post('/api/sheet-top-scorers/upsert', (req, res) => {
+app.post('/api/sheet-top-scorers/upsert', async (req, res) => {
   const { entryId, name, scorer1, scorer2, scorer3 } = req.body
   if (!entryId) return res.status(400).json({ error: 'entryId required' })
-
   const now = new Date().toISOString()
-  db.run(
-    `INSERT OR REPLACE INTO sheet_top_scorers (id, entryId, name, scorer1, scorer2, scorer3, extractedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [entryId, entryId, name, scorer1 || '', scorer2 || '', scorer3 || '', now],
-    (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to save top scorers' })
-      res.json({ saved: 1 })
-    }
-  )
+  try {
+    await db.execute({
+      sql: 'INSERT OR REPLACE INTO sheet_top_scorers (id, entryId, name, scorer1, scorer2, scorer3, extractedAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [entryId, entryId, name, scorer1 || '', scorer2 || '', scorer3 || '', now],
+    })
+    res.json({ saved: 1 })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save top scorers' })
+  }
 })
 
-app.use('/uploads', express.static(uploadDir))
+// Initialize DB tables on startup
+initDb().catch(console.error)
 
-app.listen(PORT, () => {
-  console.log(`Local SQLite backend running at http://localhost:${PORT}`)
-})
+// Export app for Netlify Functions (serverless-http wrapper)
+module.exports = { app }
+
+// Only start the HTTP server when run directly (local dev)
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Local backend running at http://localhost:${PORT}`))
+}
