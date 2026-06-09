@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(node -e \"const m=require\\('./src/data/matches.json'\\); const groups=m.filter\\(x=>x.stage&&x.stage.startsWith\\('Group'\\)\\); console.log\\('Group matches:',groups.length\\); const stages=[...new Set\\(groups.map\\(x=>x.stage\\)\\)].sort\\(\\); stages.forEach\\(s=>console.log\\(s,groups.filter\\(x=>x.stage===s\\).length,'matches'\\)\\)\")",
+      "PowerShell(Get-ChildItem c:\\\\gitwork\\\\worldcupcompdu -Exclude node_modules | ForEach-Object { $_.Name })",
+      "PowerShell(Start-Process powershell -ArgumentList \"-NoExit\", \"-Command\", \"cd 'c:\\\\gitwork\\\\worldcupcompdu'; npm run backend\" -WindowStyle Normal)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}

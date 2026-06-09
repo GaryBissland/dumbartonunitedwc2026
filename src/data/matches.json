@@ -1,0 +1,650 @@
+[
+  {
+    "id": "m1",
+    "home": "Mexico",
+    "away": "South Africa",
+    "stage": "Group A",
+    "datetime": "2026-06-11T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m2",
+    "home": "South Korea",
+    "away": "Czech Rep",
+    "stage": "Group A",
+    "datetime": "2026-06-12T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m3",
+    "home": "Czech Rep",
+    "away": "South Africa",
+    "stage": "Group A",
+    "datetime": "2026-06-18T17:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m4",
+    "home": "Mexico",
+    "away": "South Korea",
+    "stage": "Group A",
+    "datetime": "2026-06-19T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m5",
+    "home": "South Africa",
+    "away": "South Korea",
+    "stage": "Group A",
+    "datetime": "2026-06-25T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m6",
+    "home": "Czech Rep",
+    "away": "Mexico",
+    "stage": "Group A",
+    "datetime": "2026-06-25T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m7",
+    "home": "Canada",
+    "away": "Bosnia",
+    "stage": "Group B",
+    "datetime": "2026-06-12T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m8",
+    "home": "Qatar",
+    "away": "Switzerland",
+    "stage": "Group B",
+    "datetime": "2026-06-13T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m9",
+    "home": "Switzerland",
+    "away": "Bosnia",
+    "stage": "Group B",
+    "datetime": "2026-06-18T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m10",
+    "home": "Canada",
+    "away": "Qatar",
+    "stage": "Group B",
+    "datetime": "2026-06-19T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m11",
+    "home": "Switzerland",
+    "away": "Canada",
+    "stage": "Group B",
+    "datetime": "2026-06-24T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m12",
+    "home": "Bosnia",
+    "away": "Qatar",
+    "stage": "Group B",
+    "datetime": "2026-06-24T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m13",
+    "home": "Brazil",
+    "away": "Morocco",
+    "stage": "Group C",
+    "datetime": "2026-06-13T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m14",
+    "home": "Haiti",
+    "away": "Scotland",
+    "stage": "Group C",
+    "datetime": "2026-06-15T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m15",
+    "home": "Scotland",
+    "away": "Morocco",
+    "stage": "Group C",
+    "datetime": "2026-06-19T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m16",
+    "home": "Brazil",
+    "away": "Haiti",
+    "stage": "Group C",
+    "datetime": "2026-06-20T01:30:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m17",
+    "home": "Morocco",
+    "away": "Haiti",
+    "stage": "Group C",
+    "datetime": "2026-06-24T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m18",
+    "home": "Scotland",
+    "away": "Brazil",
+    "stage": "Group C",
+    "datetime": "2026-06-24T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m19",
+    "home": "USA",
+    "away": "Paraguay",
+    "stage": "Group D",
+    "datetime": "2026-06-13T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m20",
+    "home": "Australia",
+    "away": "Turkey",
+    "stage": "Group D",
+    "datetime": "2026-06-14T05:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m21",
+    "home": "USA",
+    "away": "Australia",
+    "stage": "Group D",
+    "datetime": "2026-06-19T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m22",
+    "home": "Turkey",
+    "away": "Paraguay",
+    "stage": "Group D",
+    "datetime": "2026-06-20T04:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m23",
+    "home": "Turkey",
+    "away": "USA",
+    "stage": "Group D",
+    "datetime": "2026-06-26T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m24",
+    "home": "Paraguay",
+    "away": "Australia",
+    "stage": "Group D",
+    "datetime": "2026-06-26T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m25",
+    "home": "Germany",
+    "away": "Curacao",
+    "stage": "Group E",
+    "datetime": "2026-06-14T18:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m26",
+    "home": "Ivory Coast",
+    "away": "Ecuador",
+    "stage": "Group E",
+    "datetime": "2026-06-15T00:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m27",
+    "home": "Germany",
+    "away": "Ivory Coast",
+    "stage": "Group E",
+    "datetime": "2026-06-20T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m28",
+    "home": "Ecuador",
+    "away": "Curacao",
+    "stage": "Group E",
+    "datetime": "2026-06-21T01:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m29",
+    "home": "Curacao",
+    "away": "Ivory Coast",
+    "stage": "Group E",
+    "datetime": "2026-06-25T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m30",
+    "home": "Ecuador",
+    "away": "Germany",
+    "stage": "Group E",
+    "datetime": "2026-06-25T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m31",
+    "home": "Netherlands",
+    "away": "Japan",
+    "stage": "Group F",
+    "datetime": "2026-06-14T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m32",
+    "home": "Sweden",
+    "away": "Tunisia",
+    "stage": "Group F",
+    "datetime": "2026-06-15T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m33",
+    "home": "Netherlands",
+    "away": "Sweden",
+    "stage": "Group F",
+    "datetime": "2026-06-20T18:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m34",
+    "home": "Tunisia",
+    "away": "Japan",
+    "stage": "Group F",
+    "datetime": "2026-06-21T05:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m35",
+    "home": "Tunisia",
+    "away": "Netherlands",
+    "stage": "Group F",
+    "datetime": "2026-06-26T00:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m36",
+    "home": "Japan",
+    "away": "Sweden",
+    "stage": "Group F",
+    "datetime": "2026-06-26T00:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m37",
+    "home": "Belgium",
+    "away": "Egypt",
+    "stage": "Group G",
+    "datetime": "2026-06-15T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m38",
+    "home": "Iran",
+    "away": "New Zealand",
+    "stage": "Group G",
+    "datetime": "2026-06-16T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m39",
+    "home": "Belgium",
+    "away": "Iran",
+    "stage": "Group G",
+    "datetime": "2026-06-21T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m40",
+    "home": "New Zealand",
+    "away": "Egypt",
+    "stage": "Group G",
+    "datetime": "2026-06-22T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m41",
+    "home": "New Zealand",
+    "away": "Belgium",
+    "stage": "Group G",
+    "datetime": "2026-06-27T04:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m42",
+    "home": "Egypt",
+    "away": "Iran",
+    "stage": "Group G",
+    "datetime": "2026-06-27T04:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m43",
+    "home": "Spain",
+    "away": "Cape Verde",
+    "stage": "Group H",
+    "datetime": "2026-06-15T17:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m44",
+    "home": "Saudi Arabia",
+    "away": "Uruguay",
+    "stage": "Group H",
+    "datetime": "2026-06-15T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m45",
+    "home": "Spain",
+    "away": "Saudi Arabia",
+    "stage": "Group H",
+    "datetime": "2026-06-21T17:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m46",
+    "home": "Uruguay",
+    "away": "Cape Verde",
+    "stage": "Group H",
+    "datetime": "2026-06-21T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m47",
+    "home": "Cape Verde",
+    "away": "Saudi Arabia",
+    "stage": "Group H",
+    "datetime": "2026-06-27T01:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m48",
+    "home": "Uruguay",
+    "away": "Spain",
+    "stage": "Group H",
+    "datetime": "2026-06-27T01:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m49",
+    "home": "France",
+    "away": "Senegal",
+    "stage": "Group I",
+    "datetime": "2026-06-16T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m50",
+    "home": "Iraq",
+    "away": "Norway",
+    "stage": "Group I",
+    "datetime": "2026-06-16T23:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m51",
+    "home": "France",
+    "away": "Iraq",
+    "stage": "Group I",
+    "datetime": "2026-06-22T22:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m52",
+    "home": "Norway",
+    "away": "Senegal",
+    "stage": "Group I",
+    "datetime": "2026-06-23T01:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m53",
+    "home": "Norway",
+    "away": "France",
+    "stage": "Group I",
+    "datetime": "2026-06-26T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m54",
+    "home": "Senegal",
+    "away": "Iraq",
+    "stage": "Group I",
+    "datetime": "2026-06-26T20:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m55",
+    "home": "Argentina",
+    "away": "Algeria",
+    "stage": "Group J",
+    "datetime": "2026-06-17T02:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m56",
+    "home": "Austria",
+    "away": "Jordan",
+    "stage": "Group J",
+    "datetime": "2026-06-17T05:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m57",
+    "home": "Argentina",
+    "away": "Austria",
+    "stage": "Group J",
+    "datetime": "2026-06-22T18:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m58",
+    "home": "Jordan",
+    "away": "Algeria",
+    "stage": "Group J",
+    "datetime": "2026-06-23T04:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m59",
+    "home": "Algeria",
+    "away": "Austria",
+    "stage": "Group J",
+    "datetime": "2026-06-28T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m60",
+    "home": "Jordan",
+    "away": "Argentina",
+    "stage": "Group J",
+    "datetime": "2026-06-28T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m61",
+    "home": "Portugal",
+    "away": "DR Congo",
+    "stage": "Group K",
+    "datetime": "2026-06-17T18:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m62",
+    "home": "Uzbekistan",
+    "away": "Colombia",
+    "stage": "Group K",
+    "datetime": "2026-06-18T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m63",
+    "home": "Portugal",
+    "away": "Uzbekistan",
+    "stage": "Group K",
+    "datetime": "2026-06-23T18:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m64",
+    "home": "Colombia",
+    "away": "DR Congo",
+    "stage": "Group K",
+    "datetime": "2026-06-24T03:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m65",
+    "home": "Colombia",
+    "away": "Portugal",
+    "stage": "Group K",
+    "datetime": "2026-06-28T00:30:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m66",
+    "home": "DR Congo",
+    "away": "Uzbekistan",
+    "stage": "Group K",
+    "datetime": "2026-06-28T00:30:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m67",
+    "home": "England",
+    "away": "Croatia",
+    "stage": "Group L",
+    "datetime": "2026-06-17T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m68",
+    "home": "Ghana",
+    "away": "Panama",
+    "stage": "Group L",
+    "datetime": "2026-06-18T00:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m69",
+    "home": "England",
+    "away": "Ghana",
+    "stage": "Group L",
+    "datetime": "2026-06-23T21:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m70",
+    "home": "Panama",
+    "away": "Croatia",
+    "stage": "Group L",
+    "datetime": "2026-06-24T00:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m71",
+    "home": "Panama",
+    "away": "England",
+    "stage": "Group L",
+    "datetime": "2026-06-27T22:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  },
+  {
+    "id": "m72",
+    "home": "Croatia",
+    "away": "Ghana",
+    "stage": "Group L",
+    "datetime": "2026-06-27T22:00:00+01:00",
+    "actualHomeScore": null,
+    "actualAwayScore": null
+  }
+]

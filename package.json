@@ -1,0 +1,29 @@
+{
+  "name": "worldcup-competition-predictor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A World Cup 2026 prediction competition site with score predictions, qualifiers, leaderboard and sheet uploads.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "vite",
+    "backend": "node server.js",
+    "netlify": "npm run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.102.0",
+    "dotenv": "^17.4.2",
+    "express": "^4.18.4",
+    "multer": "^1.4.5-lts.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sharp": "^0.34.5",
+    "sqlite3": "^5.1.6",
+    "tesseract.js": "^4.0.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.1"
+  }
+}

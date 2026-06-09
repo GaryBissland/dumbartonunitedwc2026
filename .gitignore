@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment files — NEVER commit real keys
+.env
+.env.local
+.env.*.local
+
+# Claude Code local settings (user-specific overrides)
+.claude/settings.local.json
+
+# SQLite database — contains participant data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Uploaded sheet images — can be large, re-uploaded as needed
+uploads/
+
+# Logs
+*.log
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# OCR model data — large binary, not needed in source control
+*.traineddata
